@@ -1,0 +1,47 @@
+name: Validate skills
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "skills/**"
+      - ".github/workflows/validate-skills.yml"
+  pull_request:
+    paths:
+      - "skills/**"
+      - ".github/workflows/validate-skills.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: skills-ref validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate every first-party skill
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          failed=0
+          for dir in skills/*/; do
+            name="$(basename "$dir")"
+            echo "::group::Validating $name"
+            if ! npx --yes skills-ref validate "./$dir"; then
+              echo "::error file=$dir/SKILL.md::Validation failed for $name"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
